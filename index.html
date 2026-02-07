@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+
+<html lang="it">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+
+    <title>mò The Social Parking Bari - Gold Edition</title>
+
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+    <style>
+
+        :root { --primary: #2563eb; --secondary: #10b981; --telepass-blue: #004a99; --telepass-yellow: #ffdd00; --bg: #f8f9fa; --danger: #ef4444; --gold: #f59e0b; }
+
+        body { font-family: -apple-system, sans-serif; margin: 0; height: 100vh; display: flex; flex-direction: column; background: var(--bg); overflow: hidden; }
+
+        .page { display: none; flex-direction: column; height: calc(100vh - 70px); width: 100%; overflow: hidden; }
+
+        .page.active { display: flex; }
+
+        .scrollable { overflow-y: auto; padding: 20px; box-sizing: border-box; }
+
+        #map { flex: 1; width: 100%; z-index: 1; }
+
+        .dashboard { padding: 15px; background: white; box-shadow: 0 -2px 10px rgba(0,0,0,0.1); z-index: 1000; }
+
+        #notification-area { position: fixed; top: 20px; width: 90%; left: 5%; z-index: 10005; pointer-events: none; }
+
+        .toast { padding: 15px; border-radius: 12px; color: white; margin-bottom: 10px; text-align: center; font-weight: bold; box-shadow: 0 4px 15px rgba(0,0,0,0.2); animation: slideIn 0.3s forwards; }
+
+        .toast-success { background: var(--secondary); border: 2px solid white; }
+
+        .toast-error { background: var(--danger); border: 2px solid white; }
+
+        
+
+        #active-session { display: none; padding: 15px; background: #fff1f1; border: 2px solid var(--danger); border-radius: 12px; margin-bottom: 10px; }
+
+        #exchange-panel { display: none; background: var(--secondary); color: white; padding: 15px; border-radius: 12px; text-align: center; margin-bottom: 10px; font-weight: bold; border: 2px solid white; }
+
+        
+
+        .card { background: white; padding: 15px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); margin-bottom: 15px; border-left: 5px solid var(--telepass-blue); }
+
+        .car-tag { background: #f1f5f9; padding: 4px 8px; border-radius: 6px; font-size: 0.85em; color: #475569; display: inline-block; margin: 5px 0; border: 1px solid #e2e8f0; }
+
+        .btn-main { width: 100%; padding: 14px; border: none; border-radius: 10px; color: white; font-weight: bold; cursor: pointer; background: var(--primary); font-size: 1em; }
+
+        .btn-stop { background: var(--danger); color: white; border: none; padding: 8px; border-radius: 8px; font-weight: bold; width: 100%; margin-top: 5px; cursor: pointer; }
+
+        .btn-chat-pop { background: #64748b; color: white; border: none; padding: 8px; border-radius: 8px; width: 100%; margin-top: 5px; font-weight: bold; cursor: pointer; display: block; text-align: center; font-size: 0.9em; }
+
+        .stars-gold { color: var(--gold); font-size: 1.1em; }
+
+        
+
+        .tp-badge { display: flex; align-items: center; gap: 5px; color: var(--telepass-blue); font-weight: 800; font-size: 0.85em; margin-top: 5px; }
+
+        .check-v { background: #10b981; color: white; border-radius: 50%; width: 16px; height: 16px; display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: bold; cursor: pointer; border: none; }
+
+        .check-x { background: var(--danger); }
+
+ 
+
+        #chat-messages { flex: 1; overflow-y: auto; padding: 15px; display: flex; flex-direction: column; gap: 10px; background: #e5ddd5; }
+
+        .msg { padding: 8px 12px; border-radius: 10px; max-width: 80%; font-size: 0.9em; }
+
+        .msg.sent { align-self: flex-end; background: #dcf8c6; border: 1px solid #cedeb7; }
+
+        .msg.received { align-self: flex-start; background: white; border: 1px solid #ddd; }
+
+        
+
+        .nav { height: 70px; background: white; border-top: 1px solid #ddd; display: flex; }
+
+        .nav-item { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; background: none; border: none; color: #666; cursor: pointer; font-size: 0.7rem; }
+
+        .nav-item.active { color: var(--primary); font-weight: bold; }
+
+        @keyframes slideIn { from { transform: translateY(-50px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+    </style>
+
+</head>
+
+<body>
+
+ 
+
+<div id="notification-area"></div>
+
+ 
+
+<div id="page-map" class="page active">
+
+    <div id="map"></div>
+
+    <div class="dashboard">
+
+        <div id="box-programma" style="background: #fff8f0; padding: 10px; border: 1px solid #f39c12; border-radius: 10px; margin-bottom: 10px; text-align: center;">
+
+            <label style="display:block; font-size: 0.75em; font-weight: bold; color: #e67e22; margin-bottom: 5px;">PROGRAMMA RILASCIO</label>
+
+            <input type="time" id="ora-rilascio" style="padding: 5px; border-radius: 5px; border: 1px solid #ccc; margin-bottom: 8px; width: 80%;">
+
+            <button onclick="programmaRilascio()" style="width: 100%; background-color: #f39c12; color: white; border: none; padding: 8px; border-radius: 5px; font-weight: bold; cursor: pointer;">CONFERMA ORARIO</button>
+
+        </div>
+
+ 
+
+        <div id="box-annulla" style="background: #fff; padding: 10px; border: 1px solid #ddd; border-radius: 10px; margin-bottom: 10px; display: none;">
+
+            <p style="margin:0 0 8px 0; font-size: 0.8em; font-weight: bold; color: green;">STATO: PROGRAMMATO</p>
+
+            <button onclick="confermaAnnullamento()" style="width: 100%; background: red; color: white; border: none; padding: 8px; border-radius: 5px; font-weight: bold; cursor: pointer;">ANNULLA PROGRAMMAZIONE</button>
+
+        </div>
+
+ 
+
+        <div id="exchange-panel">✅ SOGLIA 10m RAGGIUNTA!<br>Trasferimento tra: <span id="conf-sec">10</span>s</div>
+
+        
+
+        <div id="active-session">
+
+            <div style="display:flex; justify-content:space-between; align-items:center; font-weight:bold; color:var(--danger)">
+
+                <span>OPERAZIONE ATTIVA</span>
+
+                <span id="timer-display">03:00</span>
+
+            </div>
+
+            <div style="margin-top:8px; font-size:1em; font-weight:bold; color:var(--telepass-blue)">
+
+                📍 Distanza: <span id="live-dist">--</span>m | ⏱️ ETA: <span id="live-eta">--</span> min
+
+            </div>
+
+            <button class="btn-stop" onclick="interrompi()">INTERROMPI OPERAZIONE</button>
+
+            <button class="btn-chat-pop" onclick="tab('page-chat', 99)">💬 CHATTA CON UTENTE</button>
+
+        </div>
+
+        
+
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px">
+
+            <div style="display:flex; align-items:center; gap:8px;">
+
+                <div style="background:var(--telepass-blue); color:var(--telepass-yellow); font-weight:900; padding:2px 8px; border-radius:4px; font-style:italic">TELEPASS</div>
+
+                <button id="tp-toggle" class="check-v" onclick="toggleTP()">✓</button>
+
+            </div>
+
+            <div style="text-align:right; font-weight:bold; font-size:0.9em">Mario <span class="stars-gold">★★★★★</span><br><span style="color:var(--telepass-blue)">🪙 <span class="credits-val">2.5</span></span></div>
+
+        </div>
+
+        <button class="btn-main" id="btn-lascia" onclick="avviaLascia()">📍 LASCIA IL MIO POSTO (+1.0 🪙)</button>
+
+    </div>
+
+</div>
+
+ 
+
+<div id="page-rules" class="page scrollable">
+
+    <h2 style="color:var(--telepass-blue)">📖 Regolamento Dettagliato</h2>
+
+    <div class="card">
+
+        <h3>📍 Raggio di Azione e Tempi</h3>
+
+        <p>• <b>Visibilità:</b> Entro 300 metri dalla tua posizione.<br>
+
+           • <b>Timer Arrivo:</b> Il cercatore ha 3 minuti per arrivare.</p>
+
+    </div>
+
+    <div class="card" style="border-left-color: var(--gold)">
+
+        <h3>🛡️ Tutela Community</h3>
+
+        <p>• <b>I Like:</b> Confermano l'onestà degli utenti.<br>
+
+           • <b>Feedback:</b> Comportamenti scorretti riducono stelle e crediti.</p>
+
+    </div>
+
+    <div class="card" style="border-left-color: var(--secondary)">
+
+        <h3>🪙 Crediti e Scambio</h3>
+
+        <p>• <b>Soglia GPS:</b> Scambio attivo sotto i 10 metri.<br>
+
+           • <b>Guadagno:</b> +1.0 🪙 a chi lascia.<br>
+
+           • <b>Costo:</b> 0.5 🪙 a chi trova.</p>
+
+    </div>
+
+</div>
+
+ 
+
+<div id="page-chat" class="page">
+
+    <div style="background:var(--primary); color:white; padding:15px; font-weight:bold; display:flex; justify-content:space-between;">
+
+        <span>Chat Cercatore</span>
+
+        <button onclick="tab('page-map', 0)" style="background:none; border:1px solid white; color:white; border-radius:5px;">CHIUDI</button>
+
+    </div>
+
+    <div id="chat-messages"><div class="msg received">Ciao, dimmi tutto!</div></div>
+
+    <div style="background: white; padding: 10px; display: flex; gap: 8px; border-top: 1px solid #ccc;">
+
+        <input type="text" id="chat-input" style="flex:1; padding:10px; border:1px solid #ddd; border-radius:20px;" placeholder="Scrivi...">
+
+        <button onclick="sendMessage()" style="background:var(--primary); color:white; border:none; width:40px; height:40px; border-radius:50%; font-weight:bold;">></button>
+
+    </div>
+
+</div>
+
+ 
+
+<div id="page-profile" class="page scrollable">
+
+    <h2 style="color:var(--primary)">👤 Profilo Utente</h2>
+
+    <div class="card">
+
+        <b>Mario Rossi</b> <span class="stars-gold">★★★★★</span>
+
+        <div class="car-tag">🚗 Fiat 500X • Grigio Opaco</div>
+
+        <div class="tp-badge">
+
+            <div class="check-v">✓</div>
+
+            <span>UTENTE TELEPASS</span>
+
+        </div>
+
+    </div>
+
+    <div class="card" style="text-align:center; border-left-color: var(--gold)">
+
+        <div style="color:#666">Borsellino Telepass</div>
+
+        <div style="font-size:2.5em; font-weight:bold; color:var(--telepass-blue)">🪙 <span class="credits-val">2.5</span></div>
+
+        <button style="background:var(--telepass-yellow); color:var(--telepass-blue); border:1px solid var(--telepass-blue); padding:10px; border-radius:8px; font-weight:bold; width:100%; margin-top:10px;" onclick="credits+=5.0; updateUI();">➕ RICARICA</button>
+
+    </div>
+
+</div>
+
+ 
+
+<nav class="nav">
+
+    <button class="nav-item active" onclick="tab('page-map', 0)">📍<span>Mappa</span></button>
+
+    <button class="nav-item" onclick="tab('page-rules', 1)">📖<span>Regole</span></button>
+
+    <button class="nav-item" onclick="tab('page-profile', 2)">👤<span>Profilo</span></button>
+
+</nav>
+
+ 
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+
+    let credits = 2.5;
+
+    let moveT, exchT, timerT;
+
+    let isEx = false;
+
+    let marioMarker = null;
+
+    let tpActive = true;
+
+    let marioPos = [41.1258, 16.8718];
+
+    const map = L.map('map', {zoomControl: false}).setView(marioPos, 16);
+
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+
+ 
+
+    const spots = [
+
+        { id: 1, u: "Antonio B.", lat: 41.1272, lng: 16.8732, car: "Jeep Renegade", stars: "★★★★☆", revs: 88, dist: "140m", time: "3 min" },
+
+        { id: 2, u: "Elena V.", lat: 41.1245, lng: 16.8702, car: "Lancia Ypsilon", stars: "★★★★★", revs: 105, dist: "110m", time: "2 min" }
+
+    ];
+
+ 
+
+    function toggleTP() {
+
+        tpActive = !tpActive;
+
+        const btn = document.getElementById('tp-toggle');
+
+        if(tpActive) {
+
+            btn.innerText = "✓";
+
+            btn.className = "check-v";
+
+        } else {
+
+            btn.innerText = "X";
+
+            btn.className = "check-v check-x";
+
+        }
+
+    }
+
+ 
+
+    function renderSpots() {
+
+        spots.forEach(s => {
+
+            const m = L.marker([s.lat, s.lng]).addTo(map);
+
+            m.bindPopup(`
+
+                <div style="min-width:180px">
+
+                    <b>${s.u}</b> <span style="color:#f59e0b">${s.stars}</span><br>
+
+                    <small>(${s.revs} recensioni)</small><br>
+
+                    <div class="car-tag">🚗 ${s.car}</div><br>
+
+                    <div style="font-size:0.85em; margin-bottom:10px; color:var(--primary); font-weight:bold;">
+
+                        📍 Distanza: ${s.dist} | ⏱️ ETA: ${s.time}
+
+                    </div>
+
+                    <button onclick="iniziaMovimento(${s.id}, ${s.lat}, ${s.lng})" style="background:var(--secondary); color:white; border:none; padding:10px; border-radius:8px; width:100%; font-weight:bold; cursor:pointer">PRENDI POSTO</button>
+
+                    <button onclick="tab('page-chat', 99)" style="background:#64748b; color:white; border:none; padding:8px; border-radius:8px; width:100%; margin-top:5px; font-weight:bold; cursor:pointer">CHAT</button>
+
+                    <button onclick="interrompi()" style="background:var(--danger); color:white; border:none; padding:8px; border-radius:8px; width:100%; margin-top:5px; font-weight:bold; cursor:pointer">INTERROMPI</button>
+
+                </div>
+
+            `);
+
+            s.marker = m;
+
+        });
+
+    }
+
+ 
+
+    function programmaRilascio() {
+
+        if(!document.getElementById('ora-rilascio').value) { notify('error', 'Inserisci orario!'); return; }
+
+        document.getElementById('box-programma').style.display = "none";
+
+        document.getElementById('box-annulla').style.display = "block";
+
+    }
+
+ 
+
+    function confermaAnnullamento() {
+
+        document.getElementById('box-annulla').style.display = "none";
+
+        document.getElementById('box-programma').style.display = "block";
+
+        notify('error', 'Annullato.');
+
+    }
+
+ 
+
+    function iniziaMovimento(id, startLat, startLng) {
+
+        map.closePopup();
+
+        const spot = spots.find(s => s.id === id);
+
+        document.getElementById('active-session').style.display = "block";
+
+        document.getElementById('btn-lascia').style.display = "none";
+
+        let timeLeft = 180;
+
+        timerT = setInterval(() => {
+
+            timeLeft--;
+
+            let min = Math.floor(timeLeft / 60); let sec = timeLeft % 60;
+
+            document.getElementById('timer-display').innerText = `${min}:${sec < 10 ? '0' : ''}${sec}`;
+
+            if(timeLeft <= 0) interrompi();
+
+        }, 1000);
+
+        let steps = 0;
+
+        moveT = setInterval(() => {
+
+            steps++;
+
+            let curLat = startLat - (startLat - marioPos[0]) * (steps / 200);
+
+            let curLng = startLng - (startLng - marioPos[1]) * (steps / 200);
+
+            spot.marker.setLatLng([curLat, curLng]);
+
+            let d = map.distance([curLat, curLng], marioPos);
+
+            document.getElementById('live-dist').innerText = Math.floor(d);
+
+            document.getElementById('live-eta').innerText = Math.ceil(d/50);
+
+            if (d < 10 && !isEx) { clearInterval(moveT); avviaScambio(); }
+
+        }, 250);
+
+    }
+
+ 
+
+    function avviaScambio() {
+
+        isEx = true;
+
+        document.getElementById('exchange-panel').style.display = "block";
+
+        let c = 10;
+
+        exchT = setInterval(() => {
+
+            c--; document.getElementById('conf-sec').innerText = c;
+
+            if(c <= 0) { clearInterval(exchT); clearInterval(timerT); credits += 1.0; updateUI(); reset(); notify('success', 'Scambio completato!'); }
+
+        }, 1000);
+
+    }
+
+ 
+
+    function avviaLascia() {
+
+        document.getElementById('active-session').style.display = "block";
+
+        document.getElementById('btn-lascia').style.display = "none";
+
+        // Crea marker verde di Mario
+
+        const greenIcon = new L.Icon({
+
+          iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-green.png',
+
+          shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/0.7.7/images/marker-shadow.png',
+
+          iconSize: [25, 41], iconAnchor: [12, 41], popupAnchor: [1, -34], shadowSize: [41, 41]
+
+        });
+
+        marioMarker = L.marker(marioPos, {icon: greenIcon}).addTo(map);
+
+        notify('success', 'Posto pubblicato');
+
+    }
+
+ 
+
+    function interrompi() { 
+
+        clearInterval(moveT); clearInterval(exchT); clearInterval(timerT); 
+
+        if(marioMarker) { map.removeLayer(marioMarker); marioMarker = null; }
+
+        reset(); notify('error', 'Interrotto.'); 
+
+    }
+
+ 
+
+    function reset() {
+
+        document.getElementById('active-session').style.display = "none";
+
+        document.getElementById('exchange-panel').style.display = "none";
+
+        document.getElementById('btn-lascia').style.display = "block";
+
+        isEx = false;
+
+        spots.forEach(s => s.marker.setLatLng([s.lat, s.lng]));
+
+    }
+
+ 
+
+    function updateUI() {
+
+        document.querySelectorAll('.credits-val').forEach(e => e.innerText = credits.toFixed(1));
+
+    }
+
+ 
+
+    function tab(id, idx) {
+
+        document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+
+        document.getElementById(id).classList.add('active');
+
+        const navItems = document.querySelectorAll('.nav-item');
+
+        navItems.forEach((n, i) => { if (idx < 3) n.classList.toggle('active', i === idx); else n.classList.remove('active'); });
+
+        if(id === 'page-map') setTimeout(() => map.invalidateSize(), 200);
+
+    }
+
+ 
+
+    function sendMessage() {
+
+        const input = document.getElementById('chat-input');
+
+        if (!input.value.trim()) return;
+
+        const m = document.createElement('div'); m.className = "msg sent"; m.innerText = input.value;
+
+        document.getElementById('chat-messages').appendChild(m); input.value = "";
+
+    }
+
+ 
+
+    function notify(type, msg) {
+
+        const area = document.getElementById('notification-area');
+
+        const n = document.createElement('div');
+
+        n.className = `toast toast-${type === 'success' ? 'success' : 'error'}`;
+
+        n.innerText = msg; area.appendChild(n);
+
+        setTimeout(() => n.remove(), 3000);
+
+    }
+
+ 
+
+    renderSpots(); updateUI();
+
+</script>
+
+</body>
+
+</html>
