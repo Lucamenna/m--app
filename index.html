@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>mò - Social Parking</title>
+    <title>mò - Social Parking Bari</title>
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <style>
         :root { --primary: #2563eb; --secondary: #10b981; --telepass-blue: #004a99; --telepass-yellow: #ffdd00; --bg: #f8f9fa; --danger: #ef4444; --gold: #f59e0b; }
@@ -23,8 +23,12 @@
         .nav { height: 70px; background: white; border-top: 1px solid #ddd; display: flex; }
         .nav-item { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; background: none; border: none; color: #666; cursor: pointer; font-size: 0.7rem; }
         .nav-item.active { color: var(--primary); font-weight: bold; }
+        #active-session { display: none; padding: 15px; background: #fff1f1; border: 2px solid var(--danger); border-radius: 12px; margin-bottom: 10px; }
+        #chat-messages { flex: 1; overflow-y: auto; padding: 15px; display: flex; flex-direction: column; gap: 10px; background: #e5ddd5; }
+        .msg { padding: 8px 12px; border-radius: 10px; max-width: 80%; font-size: 0.9em; }
+        .msg.sent { align-self: flex-end; background: #dcf8c6; border: 1px solid #cedeb7; }
+        .msg.received { align-self: flex-start; background: white; border: 1px solid #ddd; }
         @keyframes slideIn { from { transform: translateY(-50px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
-        #active-session, #exchange-panel { display: none; padding: 10px; border-radius: 10px; margin-bottom: 10px; text-align: center; }
     </style>
 </head>
 <body>
@@ -34,15 +38,19 @@
 <div id="page-map" class="page active">
     <div id="map"></div>
     <div class="dashboard">
-        <div id="active-session" style="background:#fff1f1; border:2px solid var(--danger);">
-            <div style="font-weight:bold; color:var(--danger)">OPERAZIONE ATTIVA: <span id="timer-display">03:00</span></div>
-            <div id="live-info" style="font-size:0.9em; margin:5px 0;">Dist: <span id="live-dist">--</span>m | ETA: <span id="live-eta">--</span>min</div>
-            <button onclick="interrompi()" style="background:var(--danger); color:white; border:none; padding:5px; border-radius:5px; width:100%;">ANNULLA</button>
+        <div id="active-session">
+            <div style="display:flex; justify-content:space-between; align-items:center; font-weight:bold; color:var(--danger)">
+                <span>OPERAZIONE ATTIVA</span> <span id="timer-display">03:00</span>
+            </div>
+            <div style="margin-top:8px; font-size:1em; font-weight:bold; color:var(--telepass-blue)">
+                📍 Distanza: <span id="live-dist">--</span>m | ⏱️ ETA: <span id="live-eta">--</span> min
+            </div>
+            <button onclick="interrompi()" style="background:var(--danger); color:white; border:none; padding:8px; border-radius:8px; width:100%; margin-top:5px; font-weight:bold;">INTERROMPI</button>
+            <button onclick="tab('page-chat', 99)" style="background:#64748b; color:white; border:none; padding:8px; border-radius:8px; width:100%; margin-top:5px; font-weight:bold;">💬 CHATTA</button>
         </div>
-        <div id="exchange-panel" style="background:var(--secondary); color:white;">SCAMBIO IN CORSO: <span id="conf-sec">10</span>s</div>
         
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px">
-            <div style="background:var(--telepass-blue); color:var(--telepass-yellow); font-weight:900; padding:2px 8px; border-radius:4px;">TELEPASS</div>
+            <div style="background:var(--telepass-blue); color:var(--telepass-yellow); font-weight:900; padding:2px 8px; border-radius:4px; font-style:italic">TELEPASS</div>
             <div style="text-align:right; font-weight:bold; font-size:0.9em">Mario <span style="color:var(--gold)">★★★★★</span><br>🪙 <span class="credits-val">2.5</span></div>
         </div>
         <button class="btn-main" id="btn-lascia" onclick="avviaLascia()">📍 LASCIA IL MIO POSTO (+1.0 🪙)</button>
@@ -50,17 +58,30 @@
 </div>
 
 <div id="page-rules" class="page scrollable">
-    <h2 style="color:var(--telepass-blue)">📖 Regole</h2>
-    <div class="card"><h3>📍 Raggio</h3><p>Visibilità entro 300m.</p></div>
-    <div class="card"><h3>🪙 Crediti</h3><p>+1.0 a chi lascia, -0.5 a chi trova.</p></div>
+    <h2 style="color:var(--telepass-blue)">📖 Regolamento</h2>
+    <div class="card"><h3>📍 Raggio di Azione</h3><p>Visibilità entro 300 metri dalla tua posizione.</p></div>
+    <div class="card" style="border-left-color: var(--gold)"><h3>🛡️ Community</h3><p>I feedback confermano l'onestà degli utenti.</p></div>
+    <div class="card" style="border-left-color: var(--secondary)"><h3>🪙 Crediti</h3><p>+1.0 🪙 a chi lascia, -0.5 🪙 a chi trova.</p></div>
+</div>
+
+<div id="page-chat" class="page">
+    <div style="background:var(--primary); color:white; padding:15px; font-weight:bold; display:flex; justify-content:space-between;">
+        <span>Chat Cercatore</span> <button onclick="tab('page-map', 0)" style="background:none; border:1px solid white; color:white; border-radius:5px;">X</button>
+    </div>
+    <div id="chat-messages"><div class="msg received">Ciao, sono quasi arrivato!</div></div>
+    <div style="background: white; padding: 10px; display: flex; gap: 8px; border-top: 1px solid #ccc;">
+        <input type="text" id="chat-input" style="flex:1; padding:10px; border:1px solid #ddd; border-radius:20px;" placeholder="Scrivi...">
+        <button onclick="sendMessage()" style="background:var(--primary); color:white; border:none; width:40px; height:40px; border-radius:50%; font-weight:bold;">></button>
+    </div>
 </div>
 
 <div id="page-profile" class="page scrollable">
-    <h2 style="color:var(--primary)">👤 Profilo</h2>
-    <div class="card"><b>Mario Rossi</b><div class="car-tag">🚗 Fiat 500X</div></div>
-    <div class="card" style="text-align:center;">
-        <div style="font-size:2em; font-weight:bold; color:var(--telepass-blue)">🪙 <span class="credits-val">2.5</span></div>
-        <button style="width:100%; background:var(--telepass-yellow); border:none; padding:10px; border-radius:8px; margin-top:10px;" onclick="credits+=5; updateUI()">RICARICA</button>
+    <h2 style="color:var(--primary)">👤 Profilo Utente</h2>
+    <div class="card"><b>Mario Rossi</b> <span style="color:var(--gold)">★★★★★</span><div class="car-tag">🚗 Fiat 500X • Grigio</div></div>
+    <div class="card" style="text-align:center; border-left-color: var(--gold)">
+        <div style="color:#666">Borsellino Telepass</div>
+        <div style="font-size:2.5em; font-weight:bold; color:var(--telepass-blue)">🪙 <span class="credits-val">2.5</span></div>
+        <button style="background:var(--telepass-yellow); color:var(--telepass-blue); border:1px solid var(--telepass-blue); padding:10px; border-radius:8px; font-weight:bold; width:100%; margin-top:10px;" onclick="credits+=5.0; updateUI();">➕ RICARICA</button>
     </div>
 </div>
 
@@ -73,70 +94,70 @@
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
     let credits = 2.5;
-    let moveT, exchT, timerT;
+    let timerT, moveT;
     let marioPos = [41.1258, 16.8718];
     const map = L.map('map', {zoomControl: false}).setView(marioPos, 16);
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
 
     const spots = [
-        { id: 1, u: "Antonio B.", lat: 41.1272, lng: 16.8732, car: "Jeep", dist: "140m" },
-        { id: 2, u: "Elena V.", lat: 41.1245, lng: 16.8702, car: "Lancia", dist: "110m" }
+        { id: 1, u: "Antonio B.", lat: 41.1272, lng: 16.8732, car: "Jeep Renegade", stars: "★★★★☆", revs: 88, dist: "140m", time: "3 min" },
+        { id: 2, u: "Elena V.", lat: 41.1245, lng: 16.8702, car: "Lancia Ypsilon", stars: "★★★★★", revs: 105, dist: "110m", time: "2 min" }
     ];
 
     function renderSpots() {
         spots.forEach(s => {
             L.marker([s.lat, s.lng]).addTo(map).bindPopup(`
-                <b>${s.u}</b><br>${s.car}<br>
-                <button onclick="iniziaMovimento(${s.id},${s.lat},${s.lng})" style="background:var(--secondary); color:white; border:none; padding:8px; border-radius:5px; margin-top:5px; width:100%;">PRENDI POSTO</button>
+                <div style="min-width:160px">
+                    <b>${s.u}</b> <span style="color:#f59e0b">${s.stars}</span><br>
+                    <div class="car-tag">🚗 ${s.car}</div><br>
+                    <button onclick="iniziaMovimento(${s.id},${s.lat},${s.lng})" style="background:var(--secondary); color:white; border:none; padding:10px; border-radius:8px; width:100%; font-weight:bold; cursor:pointer">PRENDI POSTO</button>
+                </div>
             `);
         });
     }
 
     function iniziaMovimento(id, sLat, sLng) {
+        map.closePopup();
         document.getElementById('active-session').style.display = "block";
         document.getElementById('btn-lascia').style.display = "none";
-        let c = 180;
+        let timeLeft = 180;
         timerT = setInterval(() => {
-            c--;
-            document.getElementById('timer-display').innerText = Math.floor(c/60) + ":" + (c%60).toString().padStart(2,'0');
-            let d = map.distance([sLat, sLng], marioPos);
-            document.getElementById('live-dist').innerText = Math.floor(d);
-            if(d < 15) { clearInterval(timerT); avviaScambio(); }
+            timeLeft--;
+            document.getElementById('timer-display').innerText = Math.floor(timeLeft/60) + ":" + (timeLeft%60).toString().padStart(2,'0');
+            let d = Math.floor(map.distance([sLat, sLng], marioPos));
+            document.getElementById('live-dist').innerText = d;
+            document.getElementById('live-eta').innerText = Math.ceil(d/50);
+            if(d < 10) { clearInterval(timerT); notify('success', 'Arrivato! Scambio completato.'); credits+=1; updateUI(); reset(); }
         }, 1000);
     }
 
-    function avviaScambio() {
-        document.getElementById('active-session').style.display = "none";
-        document.getElementById('exchange-panel').style.display = "block";
-        let sec = 10;
-        exchT = setInterval(() => {
-            sec--; document.getElementById('conf-sec').innerText = sec;
-            if(sec<=0) { clearInterval(exchT); credits+=1; updateUI(); reset(); notify('success', 'Scambio completato!'); }
-        }, 1000);
-    }
-
-    function interrompi() { clearInterval(timerT); reset(); notify('error', 'Annullato'); }
+    function avviaLascia() { notify('success', 'Posto pubblicato! In attesa di cercatori...'); }
+    function interrompi() { clearInterval(timerT); reset(); notify('error', 'Operazione annullata.'); }
     function reset() { 
-        document.getElementById('active-session').style.display = "none";
-        document.getElementById('exchange-panel').style.display = "none";
-        document.getElementById('btn-lascia').style.display = "block";
+        document.getElementById('active-session').style.display = "none"; 
+        document.getElementById('btn-lascia').style.display = "block"; 
     }
-
     function tab(id, idx) {
         document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
         document.getElementById(id).classList.add('active');
-        document.querySelectorAll('.nav-item').forEach((n, i) => n.classList.toggle('active', i === idx));
+        document.querySelectorAll('.nav-item').forEach((n, i) => { if(idx<3) n.classList.toggle('active', i===idx); });
         if(id === 'page-map') setTimeout(() => map.invalidateSize(), 200);
     }
-
     function updateUI() { document.querySelectorAll('.credits-val').forEach(e => e.innerText = credits.toFixed(1)); }
+    function sendMessage() {
+        const input = document.getElementById('chat-input');
+        if(!input.value.trim()) return;
+        const m = document.createElement('div'); m.className = "msg sent"; m.innerText = input.value;
+        document.getElementById('chat-messages').appendChild(m); input.value = "";
+    }
     function notify(type, msg) {
-        const n = document.createElement('div'); n.className = `toast toast-${type}`;
-        n.innerText = msg; document.getElementById('notification-area').appendChild(n);
+        const area = document.getElementById('notification-area');
+        const n = document.createElement('div'); n.className = `toast toast-${type === 'success' ? 'success' : 'error'}`;
+        n.innerText = msg; area.appendChild(n);
         setTimeout(() => n.remove(), 3000);
     }
 
-    renderSpots();
+    renderSpots(); updateUI();
 </script>
 </body>
 </html>
